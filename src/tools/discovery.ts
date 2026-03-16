@@ -1,4 +1,4 @@
-import type { SkillTool } from '@openclaw/sdk';
+import type { SkillTool } from '../types.js';
 import { discoverDevices, type DiscoveredDevice } from '../discovery.js';
 
 export const daikinDiscoverTool: SkillTool = {

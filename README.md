@@ -233,4 +233,4 @@ GPL-3.0 - See LICENSE file
 ## Credits
 
 - [daikin-ts](https://github.com/leroylim/daikin-ts) - TypeScript library for Daikin AC control
-- [pydaikin](https://github.com/yItsOrange/pydaikin) - Python library this is based on
+- [pydaikin](https://github.com/fredrike/pydaikin) - Python library this is based on

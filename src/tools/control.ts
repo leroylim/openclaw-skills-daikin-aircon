@@ -1,4 +1,4 @@
-import type { SkillTool } from '@openclaw/sdk';
+import type { SkillTool } from '../types.js';
 import { getConfig } from '../config.js';
 import { getDeviceManager } from '../device.js';
 import { Appliance } from 'daikin-ts';

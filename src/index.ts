@@ -1,4 +1,4 @@
-import type { Skill, SkillTool, SkillContext, SkillResult } from '@openclaw/sdk';
+import type { Skill, SkillTool, SkillContext, SkillResult } from './types.js';
 
 import {
   daikinDiscoverTool,
