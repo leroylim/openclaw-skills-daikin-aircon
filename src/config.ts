@@ -4,11 +4,14 @@ import { fileURLToPath } from 'url';
 
 export interface DaikinDeviceConfig {
   id: string;
-  name: string;
+  name?: string;
+  locationId?: string;
+  locationName?: string;
   ip: string;
   type?: 'brp069' | 'brp072c' | 'brp084' | 'airbase' | 'skyfi';
   key?: string;
   password?: string;
+  enabled?: boolean;
   lastSeen?: string;
 }
 
@@ -55,18 +58,44 @@ export class DeviceConfig {
     fs.writeFileSync(this.configPath, JSON.stringify(this.data, null, 2), 'utf-8');
   }
 
+  private getUniqueKey(device: DaikinDeviceConfig): string {
+    const loc = device.locationId || 'default';
+    return `${loc}:${device.id}`;
+  }
+
   getDevices(): DaikinDeviceConfig[] {
     return this.data.devices;
   }
 
-  getDevice(name: string): DaikinDeviceConfig | undefined {
-    return this.data.devices.find(
-      d => d.name.toLowerCase() === name.toLowerCase()
-    );
+  getDevice(name: string, locationId?: string): DaikinDeviceConfig | undefined {
+    const normalizedName = name.toLowerCase().replace(/\s+/g, '-');
+    
+    let matches = this.data.devices.filter(d => {
+      const matchId = d.id.toLowerCase() === normalizedName;
+      const matchName = (d.name || d.id).toLowerCase().replace(/\s+/g, '-') === normalizedName;
+      return matchId || matchName;
+    });
+
+    if (locationId) {
+      matches = matches.filter(d => (d.locationId || 'default') === locationId);
+    }
+
+    if (matches.length === 1) {
+      return matches[0];
+    }
+    
+    if (matches.length > 1 && !locationId) {
+      return undefined;
+    }
+    
+    return undefined;
   }
 
-  getDeviceById(id: string): DaikinDeviceConfig | undefined {
-    return this.data.devices.find(d => d.id === id);
+  getDeviceById(id: string, locationId?: string): DaikinDeviceConfig | undefined {
+    return this.data.devices.find(d => {
+      const locMatch = locationId ? (d.locationId || 'default') === locationId : true;
+      return d.id === id && locMatch;
+    });
   }
 
   getDefaultDevice(): DaikinDeviceConfig | undefined {
@@ -77,45 +106,68 @@ export class DeviceConfig {
   }
 
   addDevice(device: DaikinDeviceConfig): void {
-    const existing = this.getDevice(device.name);
+    const key = this.getUniqueKey(device);
+    const existing = this.data.devices.find(d => this.getUniqueKey(d) === key);
     if (existing) {
-      throw new Error(`Device "${device.name}" already exists`);
+      throw new Error(`Device "${device.id}" already exists at this location`);
     }
     this.data.devices.push(device);
     this.save();
   }
 
-  updateDevice(name: string, updates: Partial<DaikinDeviceConfig>): void {
-    const device = this.getDevice(name);
+  updateDevice(id: string, locationId: string | undefined, updates: Partial<DaikinDeviceConfig>): void {
+    const device = this.getDeviceById(id, locationId);
     if (!device) {
-      throw new Error(`Device "${name}" not found`);
+      throw new DeviceNotFoundError(id, locationId);
     }
     Object.assign(device, updates);
     this.save();
   }
 
-  removeDevice(name: string): void {
-    const index = this.data.devices.findIndex(
-      d => d.name.toLowerCase() === name.toLowerCase()
-    );
+  removeDevice(name: string, locationId?: string): void {
+    const device = this.getDevice(name, locationId);
+    if (!device) {
+      throw new DeviceNotFoundError(name, locationId);
+    }
+    
+    const key = this.getUniqueKey(device);
+    const index = this.data.devices.findIndex(d => this.getUniqueKey(d) === key);
     if (index === -1) {
-      throw new Error(`Device "${name}" not found`);
+      throw new DeviceNotFoundError(name, locationId);
     }
     this.data.devices.splice(index, 1);
     this.save();
   }
 
-  setDefaultDevice(name: string): void {
-    const device = this.getDevice(name);
+  setDefaultDevice(name: string, locationId?: string): void {
+    const device = this.getDevice(name, locationId);
     if (!device) {
-      throw new Error(`Device "${name}" not found`);
+      throw new DeviceNotFoundError(name, locationId);
     }
-    this.data.defaultDevice = name;
+    this.data.defaultDevice = device.id;
     this.save();
   }
 
   getDefaultDeviceName(): string | undefined {
     return this.data.defaultDevice;
+  }
+
+  findDevicesByName(name: string): DaikinDeviceConfig[] {
+    const normalizedName = name.toLowerCase().replace(/\s+/g, '-');
+    
+    return this.data.devices.filter(d => {
+      const matchId = d.id.toLowerCase() === normalizedName;
+      const matchName = (d.name || d.id).toLowerCase().replace(/\s+/g, '-') === normalizedName;
+      return matchId || matchName;
+    });
+  }
+}
+
+export class DeviceNotFoundError extends Error {
+  constructor(name: string, locationId?: string) {
+    const loc = locationId ? ` at ${locationId}` : '';
+    super(`Device "${name}"${loc} not found`);
+    this.name = 'DeviceNotFoundError';
   }
 }
 

@@ -2,10 +2,33 @@
   "devices": [
     {
       "id": "living-room",
-      "name": "living-room",
+      "name": "Living Room",
+      "locationId": "home",
+      "locationName": "Family Home",
       "ip": "192.168.1.101",
       "type": "brp072c",
-      "key": "YOUR_API_KEY"
+      "key": "YOUR_API_KEY",
+      "enabled": true
+    },
+    {
+      "id": "bedroom",
+      "name": "Bedroom",
+      "locationId": "home",
+      "locationName": "Family Home",
+      "ip": "192.168.1.102",
+      "type": "brp072c",
+      "key": "YOUR_API_KEY",
+      "enabled": true
+    },
+    {
+      "id": "bedroom",
+      "name": "Bedroom",
+      "locationId": "beach-house",
+      "locationName": "Beach House",
+      "ip": "192.168.1.201",
+      "type": "brp072c",
+      "key": "YOUR_API_KEY",
+      "enabled": true
     }
   ],
   "defaultDevice": "living-room"

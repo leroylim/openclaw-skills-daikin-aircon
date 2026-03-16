@@ -12,17 +12,28 @@ export const daikinStatusTool: SkillTool = {
         type: 'string',
         description: 'Name of the device (optional if only one device is configured)',
       },
+      locationId: {
+        type: 'string',
+        description: 'Location ID if device name exists in multiple locations',
+      },
     },
   },
 };
 
-export async function daikinStatus(params: { device?: string }): Promise<string> {
+export async function daikinStatus(params: { device?: string; locationId?: string }): Promise<string> {
   const config = getConfig();
 
   let targetDevice;
   if (params.device) {
-    targetDevice = config.getDevice(params.device);
+    targetDevice = config.getDevice(params.device, params.locationId);
     if (!targetDevice) {
+      const matches = config.findDevicesByName(params.device);
+      if (matches.length > 1) {
+        const locations = matches.map(d => 
+          d.locationName || d.locationId || 'default'
+        ).join(', ');
+        return `Multiple devices found with name "${params.device}". Please specify location: ${locations}`;
+      }
       return `Device "${params.device}" not found. Use daikin_list to see available devices.`;
     }
   } else {
@@ -45,7 +56,15 @@ export async function daikinStatus(params: { device?: string }): Promise<string>
   const fanDir = Appliance.daikinToHuman('f_dir', values.get('f_dir') || '') || values.get('f_dir') || 'unknown';
   const adv = values.get('adv') || '';
 
-  let result = `Status for ${targetDevice.name}:\n\n`;
+  const displayName = targetDevice.name || targetDevice.id;
+  const location = targetDevice.locationName || targetDevice.locationId;
+
+  let result = `Status for ${displayName}`;
+  if (location) {
+    result += ` (${location})`;
+  }
+  result += ':\n\n';
+  
   result += `Power: ${power}\n`;
   result += `Mode: ${mode}\n`;
   result += `Target Temperature: ${targetTemp !== null ? targetTemp + '°C' : 'N/A'}\n`;

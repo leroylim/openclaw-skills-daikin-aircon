@@ -14,6 +14,8 @@ import {
   daikinRemove,
   daikinSetDefaultTool,
   daikinSetDefault,
+  daikinUpdateTool,
+  daikinUpdate,
 } from './tools/devices.js';
 
 import {
@@ -48,6 +50,7 @@ const tools: SkillTool[] = [
   daikinAddTool,
   daikinRemoveTool,
   daikinSetDefaultTool,
+  daikinUpdateTool,
   daikinStatusTool,
   daikinPowerTool,
   daikinModeTool,
@@ -66,6 +69,7 @@ const toolHandlers: Record<string, (params: unknown) => Promise<string>> = {
   daikin_add: daikinAdd,
   daikin_remove: daikinRemove,
   daikin_set_default: daikinSetDefault,
+  daikin_update: daikinUpdate,
   daikin_status: daikinStatus,
   daikin_power: daikinPower,
   daikin_mode: daikinMode,

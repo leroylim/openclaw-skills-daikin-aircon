@@ -1,22 +1,35 @@
 import type { SkillTool } from '../types.js';
-import { getConfig } from '../config.js';
+import { getConfig, DeviceNotFoundError } from '../config.js';
 import { getDeviceManager } from '../device.js';
 import { Appliance } from 'daikin-ts';
 
-function getDeviceParam(config: getConfig, deviceName?: string) {
+function getDeviceParam(config: ReturnType<typeof getConfig>, deviceName?: string, locationId?: string) {
   let targetDevice;
   if (deviceName) {
-    targetDevice = config.getDevice(deviceName);
+    targetDevice = config.getDevice(deviceName, locationId);
     if (!targetDevice) {
+      const matches = config.findDevicesByName(deviceName);
+      if (matches.length > 1) {
+        const locations = matches.map(d => 
+          d.locationName || d.locationId || 'default'
+        ).join(', ');
+        throw new Error(`Multiple devices found: "${deviceName}" at ${locations}. Please specify location.`);
+      }
       throw new Error(`Device "${deviceName}" not found. Use daikin_list to see available devices.`);
     }
   } else {
     targetDevice = config.getDefaultDevice();
     if (!targetDevice) {
-      throw new Error('No device specified and no default device set. Use daikin_list to see available devices or specify a device name.');
+      throw new Error('No device specified and no default device set.');
     }
   }
   return targetDevice;
+}
+
+function getDisplayName(device: { name?: string; id: string; locationName?: string; locationId?: string }): string {
+  const name = device.name || device.id;
+  const location = device.locationName || device.locationId;
+  return location ? `${name} (${location})` : name;
 }
 
 export const daikinPowerTool: SkillTool = {
@@ -27,7 +40,11 @@ export const daikinPowerTool: SkillTool = {
     properties: {
       device: {
         type: 'string',
-        description: 'Name of the device (optional if only one device is configured)',
+        description: 'Name of the device',
+      },
+      locationId: {
+        type: 'string',
+        description: 'Location ID if device name exists in multiple locations',
       },
       power: {
         type: 'string',
@@ -39,15 +56,15 @@ export const daikinPowerTool: SkillTool = {
   },
 };
 
-export async function daikinPower(params: { device?: string; power: 'on' | 'off' }): Promise<string> {
+export async function daikinPower(params: { device?: string; locationId?: string; power: 'on' | 'off' }): Promise<string> {
   const config = getConfig();
-  const targetDevice = getDeviceParam(config, params.device);
+  const targetDevice = getDeviceParam(config, params.device, params.locationId);
   const deviceManager = getDeviceManager();
   const device = await deviceManager.getDevice(targetDevice);
 
   await device.set({ pow: params.power === 'on' ? '1' : '0' });
 
-  return `${targetDevice.name} is now ${params.power.toUpperCase()}.`;
+  return `${getDisplayName(targetDevice)} is now ${params.power.toUpperCase()}.`;
 }
 
 export const daikinModeTool: SkillTool = {
@@ -58,7 +75,11 @@ export const daikinModeTool: SkillTool = {
     properties: {
       device: {
         type: 'string',
-        description: 'Name of the device (optional if only one device is configured)',
+        description: 'Name of the device',
+      },
+      locationId: {
+        type: 'string',
+        description: 'Location ID if device name exists in multiple locations',
       },
       mode: {
         type: 'string',
@@ -70,9 +91,9 @@ export const daikinModeTool: SkillTool = {
   },
 };
 
-export async function daikinMode(params: { device?: string; mode: 'auto' | 'cool' | 'heat' | 'dry' | 'fan' }): Promise<string> {
+export async function daikinMode(params: { device?: string; locationId?: string; mode: 'auto' | 'cool' | 'heat' | 'dry' | 'fan' }): Promise<string> {
   const config = getConfig();
-  const targetDevice = getDeviceParam(config, params.device);
+  const targetDevice = getDeviceParam(config, params.device, params.locationId);
   const deviceManager = getDeviceManager();
   const device = await deviceManager.getDevice(targetDevice);
 
@@ -86,7 +107,7 @@ export async function daikinMode(params: { device?: string; mode: 'auto' | 'cool
 
   await device.set({ mode: modeMap[params.mode] });
 
-  return `${targetDevice.name} mode set to ${params.mode.toUpperCase()}.`;
+  return `${getDisplayName(targetDevice)} mode set to ${params.mode.toUpperCase()}.`;
 }
 
 export const daikinTemperatureTool: SkillTool = {
@@ -97,7 +118,11 @@ export const daikinTemperatureTool: SkillTool = {
     properties: {
       device: {
         type: 'string',
-        description: 'Name of the device (optional if only one device is configured)',
+        description: 'Name of the device',
+      },
+      locationId: {
+        type: 'string',
+        description: 'Location ID if device name exists in multiple locations',
       },
       temperature: {
         type: 'number',
@@ -108,16 +133,16 @@ export const daikinTemperatureTool: SkillTool = {
   },
 };
 
-export async function daikinTemperature(params: { device?: string; temperature: number }): Promise<string> {
+export async function daikinTemperature(params: { device?: string; locationId?: string; temperature: number }): Promise<string> {
   const config = getConfig();
-  const targetDevice = getDeviceParam(config, params.device);
+  const targetDevice = getDeviceParam(config, params.device, params.locationId);
   const deviceManager = getDeviceManager();
   const device = await deviceManager.getDevice(targetDevice);
 
   const tempStr = params.temperature.toString();
   await device.set({ stemp: tempStr });
 
-  return `${targetDevice.name} target temperature set to ${params.temperature}°C.`;
+  return `${getDisplayName(targetDevice)} target temperature set to ${params.temperature}°C.`;
 }
 
 export const daikinFanTool: SkillTool = {
@@ -128,7 +153,11 @@ export const daikinFanTool: SkillTool = {
     properties: {
       device: {
         type: 'string',
-        description: 'Name of the device (optional if only one device is configured)',
+        description: 'Name of the device',
+      },
+      locationId: {
+        type: 'string',
+        description: 'Location ID if device name exists in multiple locations',
       },
       rate: {
         type: 'string',
@@ -140,9 +169,9 @@ export const daikinFanTool: SkillTool = {
   },
 };
 
-export async function daikinFan(params: { device?: string; rate: 'auto' | 'silence' | '1' | '2' | '3' | '4' | '5' }): Promise<string> {
+export async function daikinFan(params: { device?: string; locationId?: string; rate: 'auto' | 'silence' | '1' | '2' | '3' | '4' | '5' }): Promise<string> {
   const config = getConfig();
-  const targetDevice = getDeviceParam(config, params.device);
+  const targetDevice = getDeviceParam(config, params.device, params.locationId);
   const deviceManager = getDeviceManager();
   const device = await deviceManager.getDevice(targetDevice);
 
@@ -158,7 +187,7 @@ export async function daikinFan(params: { device?: string; rate: 'auto' | 'silen
 
   await device.set({ f_rate: fanMap[params.rate] });
 
-  return `${targetDevice.name} fan speed set to ${params.rate.toUpperCase()}.`;
+  return `${getDisplayName(targetDevice)} fan speed set to ${params.rate.toUpperCase()}.`;
 }
 
 export const daikinSwingTool: SkillTool = {
@@ -169,7 +198,11 @@ export const daikinSwingTool: SkillTool = {
     properties: {
       device: {
         type: 'string',
-        description: 'Name of the device (optional if only one device is configured)',
+        description: 'Name of the device',
+      },
+      locationId: {
+        type: 'string',
+        description: 'Location ID if device name exists in multiple locations',
       },
       mode: {
         type: 'string',
@@ -181,9 +214,9 @@ export const daikinSwingTool: SkillTool = {
   },
 };
 
-export async function daikinSwing(params: { device?: string; mode: 'off' | 'vertical' | 'horizontal' | '3d' }): Promise<string> {
+export async function daikinSwing(params: { device?: string; locationId?: string; mode: 'off' | 'vertical' | 'horizontal' | '3d' }): Promise<string> {
   const config = getConfig();
-  const targetDevice = getDeviceParam(config, params.device);
+  const targetDevice = getDeviceParam(config, params.device, params.locationId);
   const deviceManager = getDeviceManager();
   const device = await deviceManager.getDevice(targetDevice);
 
@@ -196,7 +229,7 @@ export async function daikinSwing(params: { device?: string; mode: 'off' | 'vert
 
   await device.set({ f_dir: swingMap[params.mode] });
 
-  return `${targetDevice.name} swing mode set to ${params.mode.toUpperCase()}.`;
+  return `${getDisplayName(targetDevice)} swing mode set to ${params.mode.toUpperCase()}.`;
 }
 
 export const daikinPowerfulTool: SkillTool = {
@@ -207,7 +240,11 @@ export const daikinPowerfulTool: SkillTool = {
     properties: {
       device: {
         type: 'string',
-        description: 'Name of the device (optional if only one device is configured)',
+        description: 'Name of the device',
+      },
+      locationId: {
+        type: 'string',
+        description: 'Location ID if device name exists in multiple locations',
       },
       enabled: {
         type: 'string',
@@ -219,15 +256,15 @@ export const daikinPowerfulTool: SkillTool = {
   },
 };
 
-export async function daikinPowerful(params: { device?: string; enabled: 'on' | 'off' }): Promise<string> {
+export async function daikinPowerful(params: { device?: string; locationId?: string; enabled: 'on' | 'off' }): Promise<string> {
   const config = getConfig();
-  const targetDevice = getDeviceParam(config, params.device);
+  const targetDevice = getDeviceParam(config, params.device, params.locationId);
   const deviceManager = getDeviceManager();
   const device = await deviceManager.getDevice(targetDevice);
 
   await device.setAdvancedMode('powerful', params.enabled);
 
-  return `${targetDevice.name} powerful mode ${params.enabled.toUpperCase()}.`;
+  return `${getDisplayName(targetDevice)} powerful mode ${params.enabled.toUpperCase()}.`;
 }
 
 export const daikinEconoTool: SkillTool = {
@@ -238,7 +275,11 @@ export const daikinEconoTool: SkillTool = {
     properties: {
       device: {
         type: 'string',
-        description: 'Name of the device (optional if only one device is configured)',
+        description: 'Name of the device',
+      },
+      locationId: {
+        type: 'string',
+        description: 'Location ID if device name exists in multiple locations',
       },
       enabled: {
         type: 'string',
@@ -250,15 +291,15 @@ export const daikinEconoTool: SkillTool = {
   },
 };
 
-export async function daikinEcono(params: { device?: string; enabled: 'on' | 'off' }): Promise<string> {
+export async function daikinEcono(params: { device?: string; locationId?: string; enabled: 'on' | 'off' }): Promise<string> {
   const config = getConfig();
-  const targetDevice = getDeviceParam(config, params.device);
+  const targetDevice = getDeviceParam(config, params.device, params.locationId);
   const deviceManager = getDeviceManager();
   const device = await deviceManager.getDevice(targetDevice);
 
   await device.setAdvancedMode('econo', params.enabled);
 
-  return `${targetDevice.name} econo mode ${params.enabled.toUpperCase()}.`;
+  return `${getDisplayName(targetDevice)} econo mode ${params.enabled.toUpperCase()}.`;
 }
 
 export const daikinStreamerTool: SkillTool = {
@@ -269,7 +310,11 @@ export const daikinStreamerTool: SkillTool = {
     properties: {
       device: {
         type: 'string',
-        description: 'Name of the device (optional if only one device is configured)',
+        description: 'Name of the device',
+      },
+      locationId: {
+        type: 'string',
+        description: 'Location ID if device name exists in multiple locations',
       },
       enabled: {
         type: 'string',
@@ -281,15 +326,15 @@ export const daikinStreamerTool: SkillTool = {
   },
 };
 
-export async function daikinStreamer(params: { device?: string; enabled: 'on' | 'off' }): Promise<string> {
+export async function daikinStreamer(params: { device?: string; locationId?: string; enabled: 'on' | 'off' }): Promise<string> {
   const config = getConfig();
-  const targetDevice = getDeviceParam(config, params.device);
+  const targetDevice = getDeviceParam(config, params.device, params.locationId);
   const deviceManager = getDeviceManager();
   const device = await deviceManager.getDevice(targetDevice);
 
   await device.setStreamer(params.enabled);
 
-  return `${targetDevice.name} streamer ${params.enabled.toUpperCase()}.`;
+  return `${getDisplayName(targetDevice)} streamer ${params.enabled.toUpperCase()}.`;
 }
 
 export const daikinHolidayTool: SkillTool = {
@@ -300,7 +345,11 @@ export const daikinHolidayTool: SkillTool = {
     properties: {
       device: {
         type: 'string',
-        description: 'Name of the device (optional if only one device is configured)',
+        description: 'Name of the device',
+      },
+      locationId: {
+        type: 'string',
+        description: 'Location ID if device name exists in multiple locations',
       },
       enabled: {
         type: 'string',
@@ -312,13 +361,13 @@ export const daikinHolidayTool: SkillTool = {
   },
 };
 
-export async function daikinHoliday(params: { device?: string; enabled: 'on' | 'off' }): Promise<string> {
+export async function daikinHoliday(params: { device?: string; locationId?: string; enabled: 'on' | 'off' }): Promise<string> {
   const config = getConfig();
-  const targetDevice = getDeviceParam(config, params.device);
+  const targetDevice = getDeviceParam(config, params.device, params.locationId);
   const deviceManager = getDeviceManager();
   const device = await deviceManager.getDevice(targetDevice);
 
   await device.setHoliday(params.enabled);
 
-  return `${targetDevice.name} holiday mode ${params.enabled.toUpperCase()}.`;
+  return `${getDisplayName(targetDevice)} holiday mode ${params.enabled.toUpperCase()}.`;
 }
